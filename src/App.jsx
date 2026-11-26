@@ -47,6 +47,29 @@ import TenantHomeSkeleton from "../tenant/src/pages/Home/components/TenantHomeSk
 import ServicesSkeleton from "../tenant/src/pages/Services/components/ServicesSkeleton";
 import ComplaintsSkeleton from "../tenant/src/pages/Complaints/components/ComplaintsSkeleton";
 
+// Inside App.jsx imports:
+import { useAdminRole } from "./hooks/useAdminRole";
+import AdminLogin from "./pages/Admin/AdminLogin";
+import AdminDashboard from "./pages/Admin/AdminDashboard";
+
+function AdminLoginRoute() {
+  const { user, loading } = useUser();
+  const { isAdmin, roleLoading } = useAdminRole();
+
+  if (loading || roleLoading) return <AppSkeleton />;
+  if (user && isAdmin) return <Navigate to="/admin" replace />;
+  return <AdminLogin />;
+}
+
+function AdminProtectedRoute({ children }) {
+  const { user, loading } = useUser();
+  const { isAdmin, roleLoading } = useAdminRole();
+
+  if (loading || roleLoading) return <AppSkeleton />;
+  if (!user || !isAdmin) return <Navigate to="/admin/login" replace />;
+  return children;
+}
+
 function normalizePath(pathname) {
   if (!pathname || pathname === "/") return "/";
   return pathname.replace(/\/+$/, "") || "/";
@@ -62,30 +85,41 @@ function ProtectedRoute({ children }) {
 
 function ProtectedLoginRoute({ children }) {
   const { user, loading } = useUser();
+  const { isAdmin, roleLoading } = useAdminRole();
 
-  if (loading) return <AppSkeleton />;
+  if (loading || roleLoading) return <AppSkeleton />;
 
-  return user ? <Navigate to="/home" replace /> : children;
+  if (user) {
+    return <Navigate to={isAdmin ? "/admin" : "/home"} replace />;
+  }
+
+  return children;
 }
 
 function RootRoute() {
   const { user, loading: ownerLoading } = useUser();
+  const { isAdmin, roleLoading } = useAdminRole();
   const {
     isAuthenticated: tenantAuthenticated,
     loading: tenantLoading,
     onboardingCompleted,
   } = useTenant();
 
-  if (ownerLoading || tenantLoading) {
+  if (ownerLoading || tenantLoading || roleLoading) {
     return <AppSkeleton />;
   }
 
-  // 1. Owner is still logged in → go directly to Owner Home
+  // 1. Admin is still logged in → go directly to Admin Dashboard
+  if (user && isAdmin) {
+    return <Navigate to="/admin" replace />;
+  }
+
+  // 2. Owner is still logged in → go directly to Owner Home
   if (user) {
     return <Navigate to="/home" replace />;
   }
 
-  // 2. Tenant is still logged in → go directly to Tenant Home (or onboarding if incomplete)
+  // 3. Tenant is still logged in → go directly to Tenant Home (or onboarding if incomplete)
   if (tenantAuthenticated) {
     return (
       <Navigate
@@ -95,7 +129,7 @@ function RootRoute() {
     );
   }
 
-  // 3. Neither is logged in → show Welcome screen
+  // 4. Neither is logged in → show Welcome screen
   return <Welcome />;
 }
 
@@ -318,15 +352,31 @@ function AppRoutes() {
   const isTenantRoute =
     cleanPath === "/tenant" || cleanPath.startsWith("/tenant/");
 
-  const showNav =
-    user &&
-    !isTenantRoute &&
-    cleanPath !== "/" &&
-    cleanPath !== "/login";
+const isAdminRoute = cleanPath === "/admin" || cleanPath.startsWith("/admin/");
+const isLegalRoute = cleanPath === "/privacy-policy" || cleanPath === "/terms-and-conditions";
+
+const showNav =
+  user &&
+  !isTenantRoute &&
+  !isAdminRoute &&
+  !isLegalRoute &&
+  cleanPath !== "/" &&
+  cleanPath !== "/login";
 
   return (
     <>
       <Routes>
+
+<Route path="/admin/login" element={<AdminLoginRoute />} />
+<Route
+  path="/admin"
+  element={
+    <AdminProtectedRoute>
+      <AdminDashboard />
+    </AdminProtectedRoute>
+  }
+/>
+
         <Route path="/" element={<RootRoute />} />
 
         <Route

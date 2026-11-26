@@ -21,6 +21,7 @@ LuChevronRight,
 import HomeDashboardSkeleton from "../components/HomeDashboardSkeleton";
 import NotificationBell from "../components/NotificationBell";
 import { useUser } from "../../../context/UserContext";
+import SponsoredBottomAds from "../../../components/SponsoredBottomAds";
 
 
 function Home() {
@@ -271,6 +272,7 @@ useEffect(() => {
     </div>
 
     <RentStatus />
+    <SponsoredBottomAds slot="owner_home_bottom" />
   </>
 )}
       </section>
